@@ -24,7 +24,7 @@ object ReportExecutor extends CommandExecutor:
             val timestamp = LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyyMMdd_HHmmss"))
             s"report_$timestamp.txt"
           }
-          
+
           val reportDir = config.reportDirectory
           val dir = File(reportDir)
           if !dir.exists() then dir.mkdirs()

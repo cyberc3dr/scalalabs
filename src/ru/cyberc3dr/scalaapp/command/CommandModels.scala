@@ -16,6 +16,9 @@ sealed trait CommandSignal
 /** Текст для пользователя; при appendToReport он дописывается в отчёт. */
 final case class CommandResult(text: String, appendToReport: Boolean = false) extends CommandSignal
 
+/** Сигнал продолжения работы (ничего не делать). */
+case object ContinueSignal extends CommandSignal
+
 /** Сигнал завершения работы. */
 case object ExitSignal extends CommandSignal
 

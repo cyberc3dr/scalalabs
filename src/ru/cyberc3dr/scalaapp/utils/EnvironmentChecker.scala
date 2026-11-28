@@ -1,7 +1,7 @@
 package ru.cyberc3dr.scalaapp.utils
 
-import ru.cyberc3dr.scalaapp.errors.{ExecutionError, PlatformNotSupported, UnknownUtility, UtilityUnavailable}
-import ru.cyberc3dr.scalaapp.ui.UI
+import ru.cyberc3dr.scalaapp.errors.{ExecutionError, PlatformNotSupported, UnknownUtility, UtilityUnavailable, format}
+import ru.cyberc3dr.scalaapp.ui.{IO, UI}
 
 import scala.sys.process.{ProcessLogger, stringToProcess}
 
@@ -19,31 +19,56 @@ object EnvironmentChecker:
 
   private var report: Option[EnvironmentReport] = None
 
-  /** Полная проверка */
-  def check(ui: UI): Either[ExecutionError, EnvironmentReport] =
-    val os = System.getProperty("os.name").toLowerCase
-    if !os.contains("mac") then Left(PlatformNotSupported(os))
-    else
-      val checks = cmds.map { cmd =>
-        val isAvailable = s"which $cmd".!(ProcessLogger(_ => ())) == 0
-        UtilityCheck(cmd, isAvailable)
-      }
-      val value = EnvironmentReport(checks)
-      report = Some(value)
-      Right(value)
+  def doCheck(ui: UI): IO[Unit] =
+    for
+      result <- check()
+      _ <- result match
+        case Left(error) => ui.writeError(error.format)
+        case Right(report) =>
+          for
+            _ <- printReport(report, ui)
+            _ <- IO(() => Logging.debug(s"Проверка утилит завершена: available=${report.available.size}, missing=${report.missing.size}"))
+          yield ()
+    yield ()
 
-  def printReport(value: EnvironmentReport, ui: UI): Unit =
-    ui.writeLine("Проверка системных утилит:\n")
-    value.checks.foreach { check =>
-      val status = if check.available then "[+]" else "[-]"
-      ui.writeLine(s"$status ${check.name}")
-    }
-    ui.writeLine("")
-    value.missing.foreach { check =>
-      ui.writeLine(
+  /** Полная проверка */
+  def check(): IO[Either[ExecutionError, EnvironmentReport]] =
+    IO(() => {
+      val os = System.getProperty("os.name").toLowerCase
+      if !os.contains("mac") then Left(PlatformNotSupported(os))
+      else
+        val checks = cmds.map { cmd =>
+          val isAvailable = s"which $cmd".!(ProcessLogger(_ => ())) == 0
+          UtilityCheck(cmd, isAvailable)
+        }
+        val value = EnvironmentReport(checks)
+        report = Some(value)
+        Right(value)
+    })
+
+  def printReport(value: EnvironmentReport, ui: UI): IO[Unit] =
+    ui.writeLine(formatReport(value))
+
+  private def formatReport(value: EnvironmentReport): String =
+    val checksBlock = value.checks
+      .map { check =>
+        val status = if check.available then "[+]" else "[-]"
+        s"$status ${check.name}"
+      }
+      .mkString("\n")
+
+    val missingBlock = value.missing
+      .map { check =>
         s"Проверка ${checkName(check.name)} будет недоступна:\nутилита ${check.name} не найдена.\n"
-      )
-    }
+      }
+      .mkString("\n")
+
+    Seq(
+      "Проверка системных утилит:\n",
+      checksBlock,
+      "",
+      missingBlock
+    ).filter(_.nonEmpty).mkString("\n")
 
   private def checkName(cmd: String): String = cmd match
     case "traceroute" => "маршрута"

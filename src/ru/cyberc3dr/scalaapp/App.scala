@@ -38,18 +38,10 @@ object App:
     val ui: UI =
       if args.nonEmpty then PredefinedUI(args.toSeq)
       else CLI
-    
-    EnvironmentChecker.check(ui) match
-      case Left(error) =>
-        ui.writeError(error.format)
-        return
-      case Right(report) =>
-        EnvironmentChecker.printReport(report, ui)
-        Logging.debug(s"Проверка утилит завершена: available=${report.available.size}, missing=${report.missing.size}")
-
+      
     CommandRegistry.registerDefaults()
       
-    MenuLoop(ui, reportBuffer).run()
+    MenuLoop(ui, reportBuffer).run().run() // запуск IO в MenuLoop
 
   /** Загружает и проверяет конфигурацию */
   def reloadConfiguration(): Either[ConfigError, AppConfig] =

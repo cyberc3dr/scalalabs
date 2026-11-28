@@ -21,3 +21,8 @@ extension (error: ConfigError)
   def format: String = error match
     case ConfigMalformed(path, reason) => s"Конфигурация '$path' не загружена: $reason"
     case ConfigInvalid(_, problems) => s"Конфигурация содержит ошибки:\n" + problems.map(p => s"  - $p").mkString("\n")
+    
+extension (error: ParsingError)
+  def format: String = error match
+    case MissingArgument(argument) => s"Пропущен аргумент: $argument"
+    case InvalidArgument(value, expected) => s"Некорректный аргумент '$value' — ожидалось $expected"
