@@ -11,8 +11,8 @@ class ReportBuffer:
   def appendLine(text: String): IO[Unit] =
     IO(() => builder.append(text).append("\n"))
 
-  def getContent: String = builder.toString()
+  def getContent: IO[String] = IO(() => builder.toString())
 
-  def clear(): Unit = builder.clear()
+  def clear(): IO[Unit] = IO(() => builder.clear())
 
 end ReportBuffer

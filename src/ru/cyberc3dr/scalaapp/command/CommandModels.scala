@@ -22,6 +22,9 @@ case object ContinueSignal extends CommandSignal
 /** Сигнал завершения работы. */
 case object ExitSignal extends CommandSignal
 
+/** Обработчик сохрани репорт, пожалуйста */
+case class SaveReportSignal(filePath: String) extends CommandSignal
+
 /** Составные части команды, спецификация */
 final case class CommandSpec(
   name: String,

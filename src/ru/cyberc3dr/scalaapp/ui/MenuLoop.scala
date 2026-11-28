@@ -1,13 +1,12 @@
 package ru.cyberc3dr.scalaapp.ui
 
 import ru.cyberc3dr.scalaapp.command.*
+import ru.cyberc3dr.scalaapp.errors.*
 import ru.cyberc3dr.scalaapp.ui.UI
 import ru.cyberc3dr.scalaapp.utils.{EnvironmentChecker, Logging}
-import ru.cyberc3dr.scalaapp.errors.{ExecutionError, Internal, InvalidArgument, MissingArgument, ParsingError, UnknownCommand}
-import ru.cyberc3dr.scalaapp.errors.format
 
-import scala.annotation.tailrec
-import scala.util.{Failure, Success, Try}
+import java.io.{File, FileWriter, PrintWriter}
+import scala.util.Try
 
 final class MenuLoop(ui: UI, reportBuffer: ReportBuffer):
 
@@ -84,6 +83,7 @@ final class MenuLoop(ui: UI, reportBuffer: ReportBuffer):
     result match
       case Left(error) => ui.writeError(error.format).map(_ => ContinueSignal)
       case Right(ExitSignal) => ui.writeLine("Выключение...").map(_ => ExitSignal)
+      case Right(SaveReportSignal(filePath)) => saveReport(filePath)
       case Right(res @ CommandResult(text, appendToReport)) =>
         for
           _ <- ui.writeLine(text)
@@ -98,5 +98,41 @@ final class MenuLoop(ui: UI, reportBuffer: ReportBuffer):
         _ <- reportBuffer.appendLine("")
       yield ()
     else IO.unit
+
+  private def saveReport(filePath: String): IO[CommandSignal] =
+    for
+      content <- reportBuffer.getContent
+      signal <- if content.isEmpty then
+        ui.writeError(ReportEmpty.format).map(_ => ContinueSignal)
+      else doWriteReport(filePath, content)
+    yield signal
+
+  private def doWriteReport(filePath: String, content: String): IO[CommandSignal] =
+    for
+      writeResult <- writeReportToFile(filePath, content)
+      res <- handleWriteResult(filePath, writeResult)
+    yield res
+
+  private def handleWriteResult(filePath: String, result: Either[ExecutionError, Unit]): IO[CommandSignal] =
+    result match
+      case Left(error) =>
+        ui.writeError(error.format).map(_ => ContinueSignal)
+      case Right(_) =>
+        for
+          _ <- reportBuffer.clear()
+          _ <- IO(() => Logging.info(s"Отчет сохранен: $filePath"))
+          _ <- ui.writeLine(s"Отчет сохранен: $filePath")
+        yield ContinueSignal
+
+  private def writeReportToFile(filePath: String, content: String): IO[Either[ExecutionError, Unit]] =
+    IO(() =>
+      Try {
+        val file = File(filePath)
+        Option(file.getParentFile).foreach(_.mkdirs())
+        val writer = PrintWriter(FileWriter(file))
+        try writer.write(content)
+        finally writer.close()
+      }.toEither.left.map(e => IoFailure(filePath, e.getMessage))
+    )
 
 end MenuLoop
